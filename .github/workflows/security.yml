@@ -42,7 +42,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run Trivy vulnerability + secret scan
-        uses: aquasecurity/trivy-action@v0.36.0
+        # Pinned to a commit: the unprefixed release tags (e.g. 0.28.0) were
+        # hijacked in March 2026 and then deleted, which broke this job with
+        # "Unable to resolve action".
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -53,8 +56,10 @@ jobs:
           output: trivy-results.sarif
 
       - name: Upload Trivy results to GitHub Security
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        # Skip when the scan produced no report, so a scan failure is not
+        # buried under a second error from this step.
+        if: always() && hashFiles('trivy-results.sarif') != ''
         with:
           sarif_file: trivy-results.sarif
           category: trivy
