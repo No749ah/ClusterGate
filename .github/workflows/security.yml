@@ -8,6 +8,8 @@ on:
   schedule:
     # Weekly scan so newly-disclosed CVEs in pinned deps surface even without a push
     - cron: '0 6 * * 1'
+  # Allows a scan on demand, e.g. after re-enabling the workflow
+  workflow_dispatch:
 
 permissions:
   contents: read
