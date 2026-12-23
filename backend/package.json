@@ -1,6 +1,6 @@
 {
   "name": "clustergate-backend",
-  "version": "1.12.10",
+  "version": "1.12.12",
   "description": "ClusterGate - Kubernetes Routing Gateway Backend",
   "main": "dist/app.js",
   "scripts": {
@@ -19,13 +19,13 @@
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",
-    "@opentelemetry/auto-instrumentations-node": "^0.79.0",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.221.0",
-    "@opentelemetry/resources": "^2.10.0",
-    "@opentelemetry/sdk-node": "^0.221.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.80.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.222.0",
+    "@opentelemetry/resources": "^2.11.0",
+    "@opentelemetry/sdk-node": "^0.222.0",
     "@opentelemetry/semantic-conventions": "^1.43.0",
     "@prisma/client": "^5.10.0",
-    "axios": "^1.20.0",
+    "axios": "^1.21.1",
     "bcryptjs": "^3.0.3",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
@@ -70,6 +70,9 @@
   },
   "overrides": {
     "esbuild": ">=0.28.1",
-    "qs": ">=6.16.2"
+    "qs": ">=6.16.2",
+    "gaxios": "^7.3.1",
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.10"
   }
 }
