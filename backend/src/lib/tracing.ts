@@ -10,6 +10,24 @@
  * single trace across ClusterGate and the services it proxies to.
  */
 import { config } from '../config'
+import { CLIENT_TOKEN_QUERY } from './clientToken'
+
+/**
+ * Query parameters whose values are replaced with REDACTED on server spans.
+ * Setting the option replaces the instrumentation's built-in list, so the
+ * signed-URL parameters are repeated here next to ClusterGate's own client
+ * token (sent in the query by EventSource, which cannot set headers).
+ */
+const REDACTED_SERVER_QUERY_PARAMS = [
+  'sig',
+  'Signature',
+  'AWSAccessKeyId',
+  'X-Goog-Signature',
+  'X-Amz-Signature',
+  'X-Amz-Credential',
+  'X-Amz-Security-Token',
+  CLIENT_TOKEN_QUERY,
+]
 
 let started = false
 
@@ -44,6 +62,9 @@ export function initTracing(): void {
           // High-volume, low-value internal spans — keep traces readable
           '@opentelemetry/instrumentation-fs': { enabled: false },
           '@opentelemetry/instrumentation-dns': { enabled: false },
+          '@opentelemetry/instrumentation-http': {
+            redactedQueryParamsServer: REDACTED_SERVER_QUERY_PARAMS,
+          },
         }),
       ],
     })
