@@ -245,10 +245,15 @@ jobs:
             ### Kubernetes Deploy
 
             ```bash
+            # New installations only: create the encryption key once and back it up
+            kubectl create namespace clustergate
+            kubectl create secret generic clustergate-encryption -n clustergate \
+              --from-literal=ENCRYPTION_KEY="$(openssl rand -hex 32)"
+
             helm upgrade --install clustergate ./helm/clustergate \
               --namespace clustergate \
-              --create-namespace \
               --set ingress.host=clustergate.example.com \
+              --set backend.secrets.existingEncryptionKeySecret.name=clustergate-encryption \
               --set backend.secrets.jwtSecret=$(openssl rand -base64 64) \
               --set postgres.credentials.password=$(openssl rand -base64 32) \
               --wait
