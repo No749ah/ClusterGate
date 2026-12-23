@@ -598,11 +598,16 @@ kubectl rollout status deployment/clustergate-frontend -n clustergate
 ### Using Helm
 
 ```bash
-# Add to your cluster:
+# 1. Create the encryption key once, and back it up (see "Encryption key" below)
+kubectl create namespace clustergate
+kubectl create secret generic clustergate-encryption -n clustergate \
+  --from-literal=ENCRYPTION_KEY="$(openssl rand -hex 32)"
+
+# 2. Install
 helm upgrade --install clustergate ./helm/clustergate \
   --namespace clustergate \
-  --create-namespace \
   --set ingress.host=clustergate.example.com \
+  --set backend.secrets.existingEncryptionKeySecret.name=clustergate-encryption \
   --set backend.secrets.jwtSecret=$(openssl rand -base64 64) \
   --set backend.secrets.metricsSecret=$(openssl rand -base64 32) \
   --set postgres.credentials.password=$(openssl rand -base64 32) \
@@ -611,6 +616,33 @@ helm upgrade --install clustergate ./helm/clustergate \
 # Check status
 helm status clustergate -n clustergate
 ```
+
+#### Encryption key
+
+The backend encrypts route secrets with `ENCRYPTION_KEY` and does not start in production without it. The chart ships no default and never generates a key: if none is configured, the installation stops with an error. Configure it in one of two ways:
+
+| Value | Use |
+| ----- | --- |
+| `backend.secrets.existingEncryptionKeySecret.name` / `.key` | A Secret you created in the release namespace (recommended, also for Sealed Secrets, External Secrets and Argo CD). `.key` defaults to `ENCRYPTION_KEY` |
+| `backend.secrets.encryptionKey` | The key itself. The chart stores it in the immutable Secret `<release>-encryption-key`, which is kept on `helm uninstall`, like the database volume |
+
+Generate a key with `openssl rand -hex 32` (at least 32 characters) and **store a copy outside the cluster**. Without it, stored secrets cannot be read, not even from a backup.
+
+**Upgrades never change the key.** The chart looks up the key the running installation uses, keeps it when nothing is configured, and refuses the upgrade when a different one is configured. This also works for keys that were set by hand before the chart supported them: in `backend.env`, on the Deployment, or in a Secret or ConfigMap the Deployment refers to.
+
+Things to know:
+
+- **Argo CD, `helm template` and client-side dry runs** cannot look into the cluster. The key has to be configured there, and it must be the one already in use. The chart cannot detect a different one if the key was set by hand before.
+- **Helm 4** may stop with `conflict with "kubectl-set"` when the key was added to the Deployment with kubectl. Nothing has changed at that point. Run the upgrade again with `--force-conflicts`; the key stays the same.
+- **Your own Secret** is not protected by the chart if you edit its content. Set `immutable: true` on it.
+- **Installations without `ENCRYPTION_KEY`** that hold encrypted secrets (v1.8.3 or later, running before v1.9.0 or with `NODE_ENV` other than `production`) use `JWT_SECRET` as the key. Carry that value over, exactly as it is stored, *before* changing `JWT_SECRET`:
+
+  ```bash
+  kubectl create secret generic clustergate-encryption -n clustergate \
+    --from-file=ENCRYPTION_KEY=<(kubectl get secret clustergate-secrets -n clustergate -o jsonpath='{.data.JWT_SECRET}' | base64 -d)
+  ```
+
+- **Replacing the key on purpose** (for example after a leak) loses all stored route secrets; they have to be entered again. Stored values are not re-encrypted. Delete the backend Deployment and every Secret that holds the old key, then upgrade with the new one.
 
 ---
 
@@ -650,7 +682,7 @@ Every route target (and every load-balancing target) is checked when a route is 
 
 ### Secrets at Rest
 
-Route secrets — inbound auth values, upstream credentials, and webhook secrets — are encrypted with **AES-256-GCM** before being stored, using `ENCRYPTION_KEY` and decrypted only at point of use. `ENCRYPTION_KEY` is mandatory in production (the backend refuses to start without it); only in development is a key derived from `JWT_SECRET` as a fallback. Generated API keys are stored as SHA-256 hashes. Keep `ENCRYPTION_KEY` stable: changing it makes existing secrets unreadable, and the same value is required to restore a backup containing secrets onto a different instance (undecryptable secrets are cleared on restore with a warning).
+Route secrets — inbound auth values, upstream credentials, and webhook secrets — are encrypted with **AES-256-GCM** before being stored, using `ENCRYPTION_KEY` and decrypted only at point of use. `ENCRYPTION_KEY` is mandatory in production (the backend refuses to start without it); only in development is a key derived from `JWT_SECRET` as a fallback. Generated API keys are stored as SHA-256 hashes. Keep `ENCRYPTION_KEY` stable: changing it makes existing secrets unreadable, and the same value is required to restore a backup containing secrets onto a different instance (undecryptable secrets are cleared on restore with a warning). For Helm, see [Encryption key](#encryption-key).
 
 ### Production Checklist
 

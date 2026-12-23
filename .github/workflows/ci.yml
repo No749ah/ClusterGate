@@ -79,6 +79,25 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+  helm:
+    name: Helm Chart
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the upgrade test installs an older chart from its tag
+
+      - name: Lint
+        run: helm lint helm/clustergate --set backend.secrets.existingEncryptionKeySecret.name=ci
+
+      - name: Create test cluster
+        run: kind create cluster --wait 120s
+
+      - name: Test encryption key on install and upgrade
+        run: helm/tests/encryption-key.sh
+
   docker:
     name: Docker Build
     runs-on: ubuntu-latest

@@ -46,6 +46,17 @@ backend:
   secrets:
     jwtSecret: "CHANGE_ME_JWT_SECRET"
     metricsSecret: "CHANGE_ME_METRICS_SECRET"
+    # ENCRYPTION_KEY encrypts route secrets in the database (min. 32 characters).
+    # Required, no default. Set ONE of the two options below and back the key up:
+    # without it, stored secrets cannot be read. Generate: openssl rand -hex 32
+    # On upgrades the chart keeps the key that is in use and refuses another one.
+    #
+    # Option 1 (recommended): a Secret you created in the release namespace
+    existingEncryptionKeySecret:
+      name: ""
+      key: ENCRYPTION_KEY
+    # Option 2: the chart stores this value in <release>-encryption-key
+    encryptionKey: ""
   logs:
     storageSize: "2Gi"
 

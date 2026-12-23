@@ -1,3 +1,4 @@
+{{- $encryptionKey := include "clustergate.encryptionKey" . | fromJson }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -92,6 +93,16 @@ spec:
                 secretKeyRef:
                   name: {{ .Release.Name }}-secrets
                   key: METRICS_SECRET
+            - name: ENCRYPTION_KEY
+              {{- if $encryptionKey.clearLiteral }}
+              # Replaces a plain value on the live Deployment; Kubernetes rejects
+              # an entry that has both a value and a valueFrom.
+              value: ""
+              {{- end }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $encryptionKey.secretName }}
+                  key: {{ $encryptionKey.secretKey }}
             - name: K8S_NAMESPACE
               valueFrom:
                 fieldRef:
@@ -100,7 +111,7 @@ spec:
               value: {{ .Release.Name }}-backend
             - name: K8S_FRONTEND_DEPLOYMENT
               value: {{ .Release.Name }}-frontend
-            {{- range $key, $value := .Values.backend.env }}
+            {{- range $key, $value := omit .Values.backend.env "ENCRYPTION_KEY" }}
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
